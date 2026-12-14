@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Composite Trip Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP NAVIGATION / TRIP MANAGER -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1380px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Trip Switcher -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">Composite Trip Planner</h1>
+          <p class="text-[11px] text-slate-400">Конструктор сложных маршрутов и стыковок</p>
+        </div>
+
+        <div id="header-trip-divider" class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+
+        <!-- Trip Selector -->
+        <div class="flex items-center gap-1.5">
+          <select id="trip-selector" aria-label="Выбор поездки"
+            class="bg-slate-800 hover:bg-slate-750 text-slate-100 text-xs sm:text-sm font-medium rounded-lg border border-slate-700 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[260px] sm:max-w-[340px] truncate">
+          </select>
+          <button id="btn-new-trip"
+            class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+            + Поездка
+          </button>
+          <button id="btn-delete-trip"
+            class="px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-700 text-slate-400 hover:text-rose-300 text-xs font-medium transition">
+            Удалить
+          </button>
+        </div>
+      </div>
+
+      <!-- Actions: Pure Text Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="file" id="json-file-input" accept=".json,application/json" class="hidden" />
+        <button id="btn-import-json"
+          class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+          Загрузить JSON
+        </button>
+        <button id="btn-export-json"
+          class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+          Экспорт JSON
+        </button>
+        <button id="btn-copy-md"
+          class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+          Markdown
+        </button>
+        <button id="btn-add-route"
+          class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/20 transition">
+          + Добавить маршрут
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col gap-5">
+
+    <!-- EMPTY STATE (Shown when no trips exist) -->
+    <section id="empty-state-section" class="hidden flex-1 items-center justify-center py-16">
+      <div class="w-full max-w-md bg-slate-900/75 border border-slate-800 rounded-2xl p-8 text-center shadow-xl">
+        <h2 class="text-lg font-bold text-white mb-2">Нет сохраненных поездок</h2>
+        <p class="text-xs sm:text-sm text-slate-400 leading-relaxed mb-6">
+          Создайте новую поездку, чтобы начать собирать и сравнивать варианты маршрутов на графе, или импортируйте готовый JSON-файл.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <button id="btn-empty-new-trip"
+            class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/20 transition">
+            Создать поездку
+          </button>
+          <button id="btn-empty-import-json"
+            class="px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition">
+            Загрузить JSON
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE TRIP WORKSPACE -->
+    <div id="workspace-content" class="flex flex-col gap-5">
+
+      <!-- DYNAMIC SVG GRAPH SECTION (ZERO LAYOUT SHIFT CONTAINER) -->
+      <section id="graph-section" class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+        <!-- Fixed Single-Row Graph Header -->
+        <div class="px-4 sm:px-5 h-[54px] min-h-[54px] max-h-[54px] border-b border-slate-800/90 flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <h2 class="text-xs sm:text-sm font-semibold text-slate-200 whitespace-nowrap">Динамический граф стыковок</h2>
+            <span id="graph-status-badge"
+              class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 max-w-[260px] sm:max-w-[360px] truncate">
+              Все маршруты
+            </span>
+          </div>
+
+          <!-- Legend & Clear Selection -->
+          <div class="flex items-center gap-3 sm:gap-4 text-[11px] text-slate-400 shrink-0">
+            <div class="hidden md:flex items-center gap-3">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Туда</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Обратно</span>
+              <span class="h-3.5 w-px bg-slate-800"></span>
+              <span class="text-slate-400">Клик по карточке — выделить маршрут · Клик по узлу — фильтр</span>
+            </div>
+            <button id="btn-clear-graph-selection"
+              class="hidden px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition whitespace-nowrap">
+              Сбросить выделение
+            </button>
+          </div>
+        </div>
+
+        <!-- Fixed-Height Graph Viewport (420px) -->
+        <div id="graph-viewport" class="relative w-full h-[420px] min-h-[420px] max-h-[420px] overflow-x-auto overflow-y-hidden bg-[#080d1a] select-none">
+          <svg id="trip-graph-svg" height="420" class="block h-[420px]">
+            <defs>
+              <pattern id="grid-pattern" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148, 163, 184, 0.05)" stroke-width="1" />
+              </pattern>
+              <linearGradient id="start-zone-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="rgba(99, 102, 241, 0.14)" />
+                <stop offset="100%" stop-color="rgba(99, 102, 241, 0.03)" />
+              </linearGradient>
+              <linearGradient id="finish-zone-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="rgba(16, 185, 129, 0.14)" />
+                <stop offset="100%" stop-color="rgba(16, 185, 129, 0.03)" />
+              </linearGradient>
+              <!-- Arrowheads anchored at base (refX=0) -->
+              <marker id="arrow-outbound" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-inbound" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrow-muted" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+                <path d="M 0 1.5 L 9.5 5 L 0 8.5 z" fill="#475569" />
+              </marker>
+            </defs>
+
+            <rect id="graph-bg-rect" x="0" y="0" width="1120" height="420" fill="url(#grid-pattern)" />
+            <g id="graph-zones-layer"></g>
+            <g id="graph-columns-layer"></g>
+            <g id="graph-edges-layer"></g>
+            <g id="graph-nodes-layer"></g>
+            <g id="graph-labels-layer"></g>
+          </svg>
+
+          <!-- Click-to-Morph Segment Detail Card (Inside Graph Container) -->
+          <div id="badge-morph-card"
+            class="hidden absolute z-20 w-[276px] rounded-2xl bg-slate-900/95 backdrop-blur-md border p-3.5 shadow-2xl transition-all duration-150">
+          </div>
+        </div>
+      </section>
+
+      <!-- TOOLBAR: SORTING, HUB FILTER, GLOBAL DIRECTION SWITCH -->
+      <section class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/60 border border-slate-800/80 rounded-xl px-4 py-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="routes-counter" class="text-xs sm:text-sm font-semibold text-slate-200">Варианты маршрутов (0)</span>
+
+          <!-- Active Hub Filter Pill -->
+          <div id="hub-filter-pill" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-medium">
+            <span>Фильтр по узлу: <strong id="hub-filter-code"></strong></span>
+            <button id="btn-clear-hub-filter" class="hover:text-white ml-1 font-bold" title="Сбросить фильтр">×</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Global Segmented Direction Toggle -->
+          <div class="inline-flex items-center bg-slate-950/90 border border-slate-800 rounded-lg p-0.5 text-xs" role="group" aria-label="Глобальный переключатель направления">
+            <button id="btn-global-outbound" data-global-dir="outbound"
+              class="px-2.5 py-1 rounded-md font-medium transition text-emerald-300 bg-emerald-500/15 border border-emerald-500/30">
+              Все: Туда
+            </button>
+            <button id="btn-global-inbound" data-global-dir="inbound"
+              class="px-2.5 py-1 rounded-md font-medium transition text-slate-400 hover:text-slate-200 border border-transparent">
+              Все: Обратно
+            </button>
+          </div>
+
+          <!-- Sort Select -->
+          <div class="flex items-center gap-1.5">
+            <label for="sort-select" class="text-xs text-slate-400 hidden sm:inline">Сортировка:</label>
+            <select id="sort-select"
+              class="bg-slate-800 text-slate-200 text-xs rounded-lg border border-slate-700 px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="favorite">Сначала избранные</option>
+              <option value="price_asc">По цене (сначала дешевле)</option>
+              <option value="duration_asc">По времени в пути (быстрее)</option>
+              <option value="reliability">По надежности стыковки</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- ROUTES GRID -->
+      <section id="routes-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-10">
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL: ROUTE / LEG BUILDER -->
+  <div id="route-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <h3 id="route-modal-title" class="text-base sm:text-lg font-bold text-white">Новый вариант маршрута</h3>
+        <button id="btn-close-route-modal" class="text-slate-400 hover:text-white text-xl leading-none px-2">×</button>
+      </div>
+
+      <form id="route-form" class="p-6 overflow-y-auto space-y-5 flex-1">
+        <input type="hidden" id="route-id-input" />
+
+        <!-- Basic Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+          <div class="sm:col-span-6">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Название варианта *</label>
+            <input type="text" id="route-name-input" required placeholder="Например: Air China через Сиань"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Цена (USD) *</label>
+            <input type="number" id="route-price-input" required min="0" step="1" placeholder="820"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Общее время (ч / мин)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input type="number" id="route-hours-input" min="0" max="240" placeholder="24 ч"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+              <input type="number" id="route-mins-input" min="0" max="59" placeholder="30 м"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Connection Type & Warning Tags -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+          <div class="sm:col-span-4">
+            <label class="block text-xs font-medium text-slate-300 mb-1">Тип стыковки</label>
+            <select id="route-connection-input"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="protected">Единый билет (защита)</option>
+              <option value="self_transfer">Самостоятельная пересадка</option>
+            </select>
+          </div>
+          <div class="sm:col-span-8">
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Теги и особенности</label>
+            <div id="route-tags-container" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Outbound Legs Builder -->
+        <div class="bg-slate-950/70 border border-emerald-500/25 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Плечи «Туда» (Outbound)
+            </span>
+            <button type="button" id="btn-add-outbound-leg"
+              class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium transition">
+              + Добавить плечо
+            </button>
+          </div>
+          <div id="outbound-legs-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Inbound Legs Builder -->
+        <div class="bg-slate-950/70 border border-sky-500/25 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span> Плечи «Обратно» (Inbound)
+            </span>
+            <button type="button" id="btn-add-inbound-leg"
+              class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-medium transition">
+              + Добавить плечо
+            </button>
+          </div>
+          <div id="inbound-legs-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Заметки и нюансы пересадок</label>
+          <textarea id="route-notes-input" rows="2" placeholder="Визовые правила транзита, багаж, время выезда из дома..."
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800 flex items-center justify-end gap-2.5">
+          <button type="button" id="btn-cancel-route-modal"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium transition">
+            Отмена
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-600/25 transition">
+            Сохранить маршрут
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW TRIP (Simplified: Title & Cities only) -->
+  <div id="trip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Новая поездка</h3>
+        <button id="btn-close-trip-modal" class="text-slate-400 hover:text-white text-xl leading-none">×</button>
+      </div>
+      <form id="trip-form" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Название поездки *</label>
+          <input type="text" id="trip-title-input" required placeholder="Например: Варшава — Токио (Осень 2027)"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Город старта *</label>
+            <input type="text" id="trip-origin-city-input" required placeholder="Варшава"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Город финиша *</label>
+            <input type="text" id="trip-dest-city-input" required placeholder="Токио"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="btn-cancel-trip-modal"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">
+            Отмена
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+            Создать
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium px-4 py-2.5 rounded-xl shadow-2xl">
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

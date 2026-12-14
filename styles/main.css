@@ -1,0 +1,76 @@
+/* Typography */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Static Graph Container Guarantee (Zero Layout Shift) */
+#graph-section {
+  contain: layout style;
+}
+
+.graph-edge-group,
+.graph-node-group {
+  transition: opacity 0.2s ease;
+}
+
+.graph-node-group {
+  cursor: pointer;
+}
+
+.graph-node-group:hover .node-card-bg {
+  filter: brightness(1.14);
+}
+
+.graph-label-pill {
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.graph-label-pill:hover {
+  filter: brightness(1.18);
+}
+
+/* Zero-Flicker Stacked Segmented Panels inside Route Cards */
+.leg-panels-stage {
+  display: grid;
+  grid-template-areas: "stack";
+}
+
+.leg-panel-item {
+  grid-area: stack;
+  transition: opacity 0.15s ease;
+}
+
+.leg-panel-item[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.leg-panel-item[data-visible="false"] {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
